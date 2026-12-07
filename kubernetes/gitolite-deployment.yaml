@@ -1,0 +1,67 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitolite
+  namespace: gitolite
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: gitolite
+  template:
+    metadata:
+      labels:
+        app: gitolite
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 106
+        runAsGroup: 107
+        fsGroup: 107
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gitolite
+          # use renovate or any other dependency management system, I don't publish a latest tag
+          image: ghcr.io/cosipa/gitolite-container:3.6.15.20261207
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          ports:
+            - name: ssh
+              containerPort: 2222
+              protocol: TCP
+          env:
+            - name: ADMIN_PUB_SSH_KEY
+              valueFrom:
+                configMapKeyRef:
+                  name: gitolite-bootstrap
+                  key: ADMIN_PUB_SSH_KEY
+                  optional: true
+          volumeMounts:
+            - name: repositories
+              mountPath: /home/git/repositories
+            - name: host-keys
+              mountPath: /etc/ssh
+            - name: gitolite-rc
+              mountPath: /home/git/.gitolite.rc
+              subPath: gitolite.rc
+              readOnly: true
+      volumes:
+        - name: repositories
+          persistentVolumeClaim:
+            claimName: gitolite-repositories
+        - name: host-keys
+          persistentVolumeClaim:
+            claimName: gitolite-host-keys
+        - name: gitolite-rc
+          configMap:
+            name: gitolite-rc
