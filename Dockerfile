@@ -1,11 +1,12 @@
 # syntax=docker/dockerfile:1
-# Track Debian security updates on clean builds; verify Gitolite separately.
-FROM debian:trixie-slim
+# Release builds resolve this floating tag to a digest for each build.
+ARG BASE_IMAGE=debian:trixie-slim
+FROM ${BASE_IMAGE}
 
 # Avoid interactive package configuration during the image build.
 ARG DEBIAN_FRONTEND=noninteractive
+# Verify the release tag against its commit, including for annotated tags.
 ARG GITOLITE_VERSION=v3.6.15
-# Annotated tag v3.6.15 resolves to this immutable commit.
 ARG GITOLITE_COMMIT=782b05fece05e10f21ce2ed0ba308a8e23f151c2
 
 ENV HOME=/home/git \

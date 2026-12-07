@@ -1,11 +1,7 @@
 name: Build and test image
 
 on:
-  push:
   pull_request:
-  schedule:
-    # Avoid GitHub Actions' busiest time at the top of the hour.
-    - cron: '17 3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -21,12 +17,9 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Lint shell scripts
-        run: shellcheck init.sh scripts/release-tag.sh test/integration.sh test/release-tag.sh
+        run: shellcheck init.sh scripts/publish-image.sh test/integration.sh
 
-      - name: Verify release tag generation
-        run: bash test/release-tag.sh
-
-      # Exercise the current Debian base and security packages on each build.
+      # Up to date Debian base and packages on each build.
       - name: Build the image with current packages
         run: docker build --pull --no-cache --tag docker-gitolite:test .
 

@@ -1,129 +1,98 @@
-### gitolite on docker
+# Gitolite on Kubernetes
 
-Runs a SSH server, serving gitolite as the `git` user. Non-root, that is, sshd
-itself runs as `git`.
+A Kubernetes-focused fork of
+[miracle2k/docker-gitolite](https://github.com/miracle2k/docker-gitolite). The
+container runs Gitolite v3.6.15 and OpenSSH as the non-root `git` user (UID
+`106`, GID `107`) on TCP port `2222`.
 
-On the first start, it will run `gitolite setup` with a starting ssh key you
-provided, or you can bootstrap with an existing gitolite-admin repository.
+## Kubernetes deployment
 
-On subsequent starts, will run "gitolite setup" everytime to integrate any
-outside changes.
+1. For a new installation, set `ADMIN_PUB_SSH_KEY` in `gitolite-configmap.yaml`
+   to the full line from your admin SSH **public** key. If the repository volume
+   already has `gitolite-admin.git`, Gitolite uses the saved access rules
+   instead.
 
-### Changelog
+Clone the admin repository using
+`git clone ssh://git@<host>:2222/gitolite-admin`, replacing `<host>` with the
+Service address or `localhost` for port forwarding.
 
-- 2026-08-23: Upgrade to Gitolite v3.6.15 and Ubuntu 26.04 LTS; pin the base
-  image, Gitolite commit, and Ubuntu package snapshot.
-- 2020-09-30: `sshd` no longer runs as `root`, but now runs as the `git` user.
+### Persistent data and upgrades
 
-### Build and update policy
+- `/home/git/repositories` holds all repositories, including
+  `gitolite-admin.git`. On a fresh container, Gitolite reconstructs its access
+  rules from that repo when it already exists.
+- `/etc/ssh` holds the generated server host keys. Preserve both PVCs. Replacing
+  the host-key PVC without restoring the keys changes the server identity
+  clients see. The image's `sshd_config` lives outside this volume.
+- The process does not recursively change volume ownership. Verify UID `106` /
+  GID `107` can write the mounted directories and read any restored host keys.
+  If migrating from upstream's repository-hosted `.ssh/host-keys`, restore those
+  keys into `/etc/ssh` to preserve the server identity; this fork does not
+  import them automatically.
 
-The image uses `debian:trixie-slim` and Debian's normal APT repositories so
-clean builds pick up security updates. Gitolite v3.6.15 is still fetched by tag
-and verified against its pinned commit.
+## Build and test locally
 
-[`.github/workflows/build.yml`](.github/workflows/build.yml) builds from scratch
-and exercises SSH on pushes, pull requests, manual runs, and daily. It only
-tests the image; it does not publish or deploy it. To test locally:
+```sh
+docker build --pull --no-cache -t docker-gitolite:test .
+bash test/integration.sh docker-gitolite:test
+```
 
-    docker build --pull --no-cache --tag docker-gitolite:test .
-    bash test/integration.sh docker-gitolite:test
+Clean builds use current Debian Trixie packages and verify Gitolite's release
+against its pinned commit. [CI](.github/workflows/build.yml) lints the scripts
+and builds and tests the image on pull requests and manual runs. The publish
+workflow separately tests the image it will push.
 
-This first pass retains upstream's startup and volume behavior. It does not
-include the planned single-PVC layout or `StrictModes yes`; test it locally
-rather than exposing it publicly.
+To try the image with Docker using named volumes:
 
-### Publishing a release
+```sh
+docker run --rm -p 127.0.0.1:2222:2222 \
+  -e ADMIN_PUB_SSH_KEY="$(cat ~/.ssh/id_ed25519.pub)" \
+  -v gitolite-repositories:/home/git/repositories \
+  -v gitolite-host-keys:/etc/ssh \
+  docker-gitolite:test
+```
 
-Run [`.github/workflows/release.yml`](.github/workflows/release.yml) manually
-from `master` to build, test, and publish an explicit release. Set the
-repository variables `DOCKERHUB_USERNAME` and `DOCKERHUB_IMAGE` (such as
-`myuser/gitolite`), and store a Docker Hub write token in the `DOCKERHUB_TOKEN`
-secret. The workflow publishes `latest` and an immutable release tag, with a
-matching annotated Git tag:
+## Publish an image
 
-    v<gitolite-version>-debian-<debian-suite>-<YYYYMMDD>.<sequence>
+The [GHCR workflow](.github/workflows/publish.yml) runs after image-related
+changes on the default branch, on demand, and from the
+[weekly refresh](.github/workflows/scheduled-publish.yml) on Mondays at 04:23
+UTC. It pulls the current Debian base and builds against live APT repositories.
+If the base digest, image source files, and installed package versions match the
+rolling image, it skips publication. Changed builds must pass the SSH test
+before publication. Source revision and base digest are recorded in the image
+labels; the package versions can be read from its `dpkg` database.
 
-### Examples
+Images are published to `ghcr.io/<owner>/<repo>` using `GITHUB_TOKEN`. There is
+no `latest` tag or matching Git release tag:
 
-New installation:
+- `3.6.15` moves to the newest build of Gitolite 3.6.15.
+- `3.6.15-2026-08-24` is a dated build (UTC). A second distinct build that day
+  gets `.2`, then `.3`, and so on. The workflow does not overwrite dated tags.
 
-    docker run -p 127.0.0.1:2222:2222 -e ADMIN_PUB_SSH_KEY="$(cat ~/.ssh/id_rsa.pub)" docker-gitolite:test
+After the first successful publish, set the GHCR package visibility to
+**Public** in GitHub's package settings if you want anonymous pulls. A public
+source repo does not make the package public automatically.
 
-Use an existing gitolite installation:
+GitHub can disable public-repo schedules after 60 days without repository
+activity. For an unattended timer independent of that cutoff, dispatch
+`publish.yml` on the default branch via GitHub's workflow dispatch API
+(`POST /repos/{owner}/{repo}/actions/workflows/publish.yml/dispatch`). The
+weekly schedule lives in a separate workflow so the publisher itself can still
+be dispatched.
 
-    docker run -p 127.0.0.1:2222:2222 -v /var/vcroot/git:/home/git/repositories docker-gitolite:test
+With Renovate enabled for this repo, [`renovate.json`](renovate.json) tracks
+Gitolite release tags and proposes updating `GITOLITE_VERSION` and
+`GITOLITE_COMMIT` together. The weekly refresh only updates what ships with the
+selected Gitolite version; it does not change the pinned Gitolite release.
 
-### Environment variables:
+## Differences from upstream
 
-**ADMIN_PUB_SSH_KEY**
-
-Admin SSH public key for first setup. If `gitolite-admin` already exists, this
-variable is ignored and the saved access rules are used.
-
-**GIT_CONFIG_KEYS** **LOCAL_CODE** (example value: _$ENV{HOME}/local_)
-
-These will be inserted into gitolite.rc.
-
-**TRUST_HOSTS**
-
-Hostnames (only a single one is supported currently) to add to known_hosts, i.e.
-_github.com_.
-
-### Directories you could bind mount (or use --volumes-from)
-
-`/home/git/repositories` - The actual git repositories will be stored here.
-
-`/etc/ssh` - The SSH host keys are stored here; they are generated when the
-container starts, and if you don't maintain them across containers, your clients
-will see warnings that they changed. The image's managed `sshd_config` lives
-outside this volume, so an existing host-key volume cannot retain a stale server
-configuration.
-
-### SSH host key
-
-The container needs a host key that is personal to your installation. This host
-key authenticates the server to clients.
-
-The first time the container starts, a host key will be generated. This won't
-work well if your container is recreated often; because when the host key
-changes, your git clients will show warnings and refuse to work.
-
-To fix this, you have a couple of options:
-
-1. You can make `/etc/ssh` a volume; the host key is stored there.
-
-2. You can make sure a directory `/home/git/repositories/.ssh/host-keys` exists
-   and contains the host keys. If that is the case, they will be used. You may
-   want to prefer this over (1) because you only need a single volume.
-
-3. TODO: Allow specifying the host keys via an env var.
-
-### Mirroring
-
-If your gitolite install needs to mirror (that is, execute git push itself), the
-image can help you:
-
-- The git user will have a ssh key generated for itself. Access the public key
-  using `docker cp CID:/home/git/.ssh/id_rsa.pub .`.
-
-  Note that if you keep recreating the container, rather than restarting, a new
-  key will be generated. To prevent this, you can mount the `/home/git/.ssh`
-  directory. Alternatively, if the folder `/home/git/repositories/.ssh/client`
-  exists, the files in that folder will be used (copied to `/home/git/.ssh`).
-  You may want to prefer this over a separate volume for the ssh files.
-
-- Use the `TRUST_HOSTS` environment variable to prepare the `.ssh/known_hosts`
-  file. If given, `known_hosts` will be completely overridden on container
-  start.
-
-### Further customization
-
-If you need to use things like custom hooks, you have different options:
-
-- Point the _LOCAL_CODE_ variable to something like
-  "$ENV{HOME}/.gitolite/local", use the gitolite-admin repo to provide the data.
-- You could bind mount files into the container (xxx: how to provide certain
-  files (gitolite.rc) before setup runs?)
-- Derive a custom Docker image, ADD the files (xxx: how to provide certain files
-  (gitolite.rc) before setup runs?)
-- Manually interact with a container, but lose it disposible nature.
+- Ubuntu was replaced with Debian Trixie Slim; Gitolite is still pinned to
+  v3.6.15.
+- `ADMIN_PUB_SSH_KEY` replaces `SSH_KEY`. The old `GIT_CONFIG_KEYS`,
+  `LOCAL_CODE`, and `TRUST_HOSTS` environment variables and automatic mirroring
+  key setup are no longer supported. Use `gitolite.rc` for Gitolite
+  configuration.
+- OpenSSH uses `StrictModes yes` and no longer opts in to legacy `ssh-rsa`
+  (SHA-1) signatures. RSA keys still work with clients that support RSA/SHA-2.
