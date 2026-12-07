@@ -7,7 +7,8 @@ workdir="$(mktemp -d)"
 container_id=""
 last_ssh_output=""
 
-# shellcheck disable=SC2317 # Invoked by the EXIT trap below.
+# Invoked indirectly by the EXIT trap below.
+# shellcheck disable=SC2317,SC2329
 cleanup() {
   local status=$?
 
