@@ -8,8 +8,8 @@ permissions:
 
 jobs:
   publish:
-    # Releases are deliberately explicit and can only be made from master.
-    if: github.ref == 'refs/heads/master'
+    # Require the fork to select its own registry destination before publishing.
+    if: github.ref == 'refs/heads/master' && vars.DOCKERHUB_USERNAME != '' && vars.DOCKERHUB_IMAGE != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency:
@@ -18,8 +18,8 @@ jobs:
     permissions:
       contents: write
     env:
-      DOCKERHUB_USERNAME: elsdoerfer
-      IMAGE_NAME: elsdoerfer/gitolite
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+      IMAGE_NAME: ${{ vars.DOCKERHUB_IMAGE }}
 
     steps:
       - name: Check out source

@@ -23,7 +23,7 @@ git add Dockerfile scripts/release-tag.sh
 git commit -qm 'Initial source'
 
 first_tag="$(RELEASE_DATE=20260824 ./scripts/release-tag.sh)"
-[[ "$first_tag" == 'v3.6.15-ubuntu-26.04-20260824.1' ]]
+[[ "$first_tag" == 'v3.6.15-debian-trixie-20260824.1' ]]
 
 git tag -a "$first_tag" -m "Release $first_tag"
 [[ "$(RELEASE_DATE=20260825 ./scripts/release-tag.sh)" == "$first_tag" ]]
@@ -31,4 +31,4 @@ git tag -a "$first_tag" -m "Release $first_tag"
 printf 'next release\n' > release-marker
 git add release-marker
 git commit -qm 'Next source'
-[[ "$(RELEASE_DATE=20260824 ./scripts/release-tag.sh)" == 'v3.6.15-ubuntu-26.04-20260824.2' ]]
+[[ "$(RELEASE_DATE=20260824 ./scripts/release-tag.sh)" == 'v3.6.15-debian-trixie-20260824.2' ]]

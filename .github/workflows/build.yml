@@ -5,7 +5,7 @@ on:
   pull_request:
   schedule:
     # Avoid GitHub Actions' busiest time at the top of the hour.
-    - cron: '17 3 1 * *'
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -26,9 +26,8 @@ jobs:
       - name: Verify release tag generation
         run: bash test/release-tag.sh
 
-      # A no-cache scheduled build proves that the pinned Ubuntu snapshot,
-      # base-image digest, and Gitolite commit still reproduce the image.
-      - name: Build the pinned image
+      # Exercise the current Debian base and security packages on each build.
+      - name: Build the image with current packages
         run: docker build --pull --no-cache --tag docker-gitolite:test .
 
       - name: Verify Gitolite over SSH

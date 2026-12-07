@@ -2,8 +2,8 @@
 
 set -euo pipefail
 
-# Print an immutable release tag derived from the pinned Gitolite and Ubuntu
-# versions. Re-running for an already released commit reuses its existing tag.
+# Print an immutable release tag derived from the Gitolite version and Debian
+# suite. Re-running for an already released commit reuses its existing tag.
 dockerfile="${DOCKERFILE:-Dockerfile}"
 release_date="${RELEASE_DATE:-$(date -u +%Y%m%d)}"
 release_commit="${RELEASE_COMMIT:-HEAD}"
@@ -14,15 +14,15 @@ if [[ ! "$release_date" =~ ^[0-9]{8}$ ]]; then
 fi
 
 gitolite_version="$(sed -nE 's/^ARG GITOLITE_VERSION=(v[0-9][^[:space:]]*)$/\1/p' "$dockerfile" | head -n 1)"
-ubuntu_version="$(sed -nE 's/^FROM[[:space:]]+ubuntu:([0-9]+\.[0-9]+)(@[^[:space:]]+)?$/\1/p' "$dockerfile" | head -n 1)"
+debian_suite="$(sed -nE 's/^FROM[[:space:]]+debian:([a-z0-9]+)-slim(@[^[:space:]]+)?$/\1/p' "$dockerfile" | head -n 1)"
 
-if [[ -z "$gitolite_version" || -z "$ubuntu_version" ]]; then
-  echo "Could not determine the Gitolite or Ubuntu version from $dockerfile" >&2
+if [[ -z "$gitolite_version" || -z "$debian_suite" ]]; then
+  echo "Could not determine the Gitolite version or Debian suite from $dockerfile" >&2
   exit 1
 fi
 
 release_commit="$(git rev-parse "${release_commit}^{commit}")"
-family_prefix="${gitolite_version}-ubuntu-${ubuntu_version}-"
+family_prefix="${gitolite_version}-debian-${debian_suite}-"
 existing_tag=""
 best_date=""
 best_sequence=0

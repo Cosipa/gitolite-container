@@ -28,7 +28,7 @@ trap cleanup EXIT
 ssh-keygen -q -t rsa -b 3072 -N '' -f "$workdir/admin-key"
 container_id="$(docker run --detach \
   --publish 127.0.0.1::2222 \
-  --env SSH_KEY="$(<"$workdir/admin-key.pub")" \
+  --env ADMIN_PUB_SSH_KEY="$(<"$workdir/admin-key.pub")" \
   "$image")"
 
 for _ in {1..30}; do
