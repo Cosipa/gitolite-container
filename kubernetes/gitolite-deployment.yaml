@@ -50,6 +50,10 @@ spec:
               mountPath: /home/git/repositories
             - name: host-keys
               mountPath: /etc/ssh
+            - name: gitolite-rc
+              mountPath: /home/git/.gitolite.rc
+              subPath: gitolite.rc
+              readOnly: true
       volumes:
         - name: repositories
           persistentVolumeClaim:
@@ -57,3 +61,6 @@ spec:
         - name: host-keys
           persistentVolumeClaim:
             claimName: gitolite-host-keys
+        - name: gitolite-rc
+          configMap:
+            name: gitolite-rc
