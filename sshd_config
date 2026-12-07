@@ -11,7 +11,8 @@ PidFile /home/git/.sshd.pid
 
 # Authentication and account restrictions.
 LoginGraceTime 30
-StrictModes no     # Required because repository volumes can have host modes.
+# Require safe ownership and permissions on the git home and SSH auth files.
+StrictModes yes
 PermitRootLogin no
 AllowUsers git
 
@@ -19,9 +20,9 @@ PrintMotd no
 PrintLastLog no
 
 PubkeyAuthentication yes
+# Gitolite manages this file. Keep OpenSSH's default signature algorithms.
+AuthorizedKeysFile .ssh/authorized_keys
 AuthenticationMethods publickey
-# Support legacy clients that can sign RSA keys only with ssh-rsa (SHA-1).
-PubkeyAcceptedAlgorithms +ssh-rsa
 UsePAM no
 PasswordAuthentication no
 KbdInteractiveAuthentication no
