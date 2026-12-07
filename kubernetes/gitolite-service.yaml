@@ -1,0 +1,15 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitolite
+  namespace: gitolite
+spec:
+  type: LoadBalancer
+  selector:
+    app: gitolite
+  ports:
+    - name: ssh
+      port: 2222 # public port
+      targetPort: ssh
+      protocol: TCP

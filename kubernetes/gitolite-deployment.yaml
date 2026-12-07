@@ -1,0 +1,59 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitolite
+  namespace: gitolite
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: gitolite
+  template:
+    metadata:
+      labels:
+        app: gitolite
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 106
+        runAsGroup: 107
+        fsGroup: 107
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gitolite
+          image: registry.cosipa.dev/gitolite:latest
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          ports:
+            - name: ssh
+              containerPort: 2222
+              protocol: TCP
+          env:
+            - name: ADMIN_PUB_SSH_KEY
+              valueFrom:
+                configMapKeyRef:
+                  name: gitolite-bootstrap
+                  key: ADMIN_PUB_SSH_KEY
+                  optional: true
+          volumeMounts:
+            - name: repositories
+              mountPath: /home/git/repositories
+            - name: host-keys
+              mountPath: /etc/ssh
+      volumes:
+        - name: repositories
+          persistentVolumeClaim:
+            claimName: gitolite-repositories
+        - name: host-keys
+          persistentVolumeClaim:
+            claimName: gitolite-host-keys
