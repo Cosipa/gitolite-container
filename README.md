@@ -89,8 +89,8 @@ included in the image labels.
 Renovate is enabled for this repo, [`renovate.json`](renovate.json) tracks
 Gitolite release tags and will open a PR for updating `GITOLITE_VERSION` and
 `GITOLITE_COMMIT` together, there's also an integration test in
-`test/integration.sh` that runs on CI, testing every image before it goes
-public.
+[`test/integration.sh`](test/integration.sh) that runs on CI, testing every
+image before it goes public.
 
 The weekly refresh only updates what ships with the selected Gitolite version
 (debian and its packages).
