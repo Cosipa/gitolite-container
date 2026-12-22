@@ -6,8 +6,8 @@ FROM ${BASE_IMAGE}
 # Avoid interactive package configuration during the image build.
 ARG DEBIAN_FRONTEND=noninteractive
 # Verify the release tag against its commit, including for annotated tags.
-ARG GITOLITE_VERSION=v3.6.15
-ARG GITOLITE_COMMIT=782b05fece05e10f21ce2ed0ba308a8e23f151c2
+ARG GITOLITE_VERSION=v3.6.16
+ARG GITOLITE_COMMIT=9728443ddf4a565bf45f849463d80b53b8898079
 
 ENV HOME=/home/git \
     LANG=C.UTF-8
